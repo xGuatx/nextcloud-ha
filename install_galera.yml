@@ -77,12 +77,15 @@
 
     - name: Bootstrap Galera cluster on the first node
       shell: |
+        # Ne pas recréer un cluster déjà actif si le playbook est relancé
+        if mysql -Nse "SHOW STATUS LIKE 'wsrep_cluster_status'" 2>/dev/null | grep -q Primary; then exit 0; fi
         systemctl stop mariadb.service
-        galera_new_cluster || (journalctl -u mariadb -n 50)
+        galera_new_cluster || { journalctl -u mariadb -n 50; exit 1; }
       when: inventory_hostname == "server1"
 
 - hosts: galera:!server1
   become: yes
+  serial: 1
   tasks:
     - name: Enable Mariadb on others nodes
       service:
@@ -134,6 +137,7 @@
 
 - hosts: galera:!server1
   become: yes
+  serial: 1  # un seul noeud a la fois, sinon le cluster perd le quorum
   tasks:
     - name: Restart mariadb for synchronization
       shell: systemctl restart mariadb

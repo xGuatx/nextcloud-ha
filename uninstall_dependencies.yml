@@ -15,7 +15,7 @@
         autoremove: yes
 
     - name: Corriger les problèmes de dépendances
-      command: apt-get -f install
+      command: apt-get -f install -y
 
     - name: Purge existing MariaDB packages
       apt:

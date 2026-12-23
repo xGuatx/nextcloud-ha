@@ -8,6 +8,8 @@
       shell: |
         add-apt-repository ppa:gluster/glusterfs-9 -y
         apt-get update
+      # Ubuntu 24.04+ fournit déjà une version plus récente dans ses dépôts
+      when: ansible_facts['distribution_version'] is version('24.04', '<')
 
     - name: Install GlusterFS server
       shell: apt-get install -y glusterfs-server
@@ -59,13 +61,18 @@
         creates: /var/lib/glusterd/vols/gv0
 
     - name: Start GlusterFS volume
-      shell: gluster volume start gv0
+      shell: gluster volume start gv0 force
 
 - hosts: glusterfs
   become: yes
   tasks:
     - name: Mount GlusterFS volume on all servers using virtual IP
-      shell: mount -t glusterfs {{ vip }}:/gv0 /mnt/gv0
+      ansible.posix.mount:
+        src: "{{ vip }}:/gv0"
+        path: /mnt/gv0
+        fstype: glusterfs
+        opts: defaults,_netdev,nofail
+        state: mounted
 
     - name: Set correct permissions for GlusterFS volume
       command: chmod -R 775 /mnt/gv0

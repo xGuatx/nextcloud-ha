@@ -1,4 +1,9 @@
 #!/bin/bash
 trusted_domain="{{ vip }}"
-php /var/www/html/occ config:system:set trusted_domains 1 --value=$trusted_domain
+if php /var/www/html/occ status | grep -q 'installed: true'; then
+    php /var/www/html/occ config:system:set trusted_domains 1 --value=$trusted_domain
+else
+    # Le domaine utilisé lors de l'installation web est ajouté automatiquement
+    echo "Nextcloud pas encore installé : ouvrir http://$trusted_domain:8080 pour créer le compte admin"
+fi
 

@@ -2,11 +2,10 @@
 # Copy to inventory.ini and configure with your values
 
 [all:vars]
-# Ansible sudo password file (create with ansible-vault)
-ansible_become_pass_file=sudo_pass.txt
-
 # Virtual IP for high availability (Keepalived VIP)
 vip=192.168.1.100
+# Network interface for the VIP (default: the interface of the default route)
+# keepalived_interface=ens33
 
 # Database passwords - CHANGE THESE!
 galera_root_password=your_secure_galera_root_password

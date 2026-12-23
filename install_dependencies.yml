@@ -2,6 +2,11 @@
   become: yes
   tasks:
 
+    - name: Update APT cache
+      apt:
+        update_cache: yes
+        cache_valid_time: 3600
+
     - name: Exécuter un dist-upgrade
       apt:
         upgrade: dist
@@ -12,7 +17,7 @@
         autoremove: yes
 
     - name: Corriger les problèmes de dépendances
-      command: apt-get -f install
+      command: apt-get -f install -y
 
     - name: Purge existing MariaDB packages
       apt:
@@ -28,15 +33,9 @@
       apt:
         name:
           - rsync
-          - netcat
+          - netcat-openbsd
           - python3-pymysql
         state: present
-
-    - name: Update APT cache
-      apt:
-        update_cache: yes
-        cache_valid_time: 3600
-
 
     - name: Install MariaDB server
       shell: apt-get install -y mariadb-server

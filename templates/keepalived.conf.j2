@@ -9,7 +9,7 @@ vrrp_instance VI_1 {
     state BACKUP
     priority 80
     {% endif %}
-    interface ens33
+    interface {{ keepalived_interface | default(ansible_facts['default_ipv4']['interface']) }}
     virtual_router_id 51
     advert_int 1
 

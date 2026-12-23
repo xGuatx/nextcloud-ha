@@ -2,6 +2,12 @@
   become: yes
   tasks:
 
+    - name: Create the Nextcloud directory on the GlusterFS volume
+      file:
+        path: /mnt/gv0/nextcloud
+        state: directory
+      when: inventory_hostname == groups['docker'][0]
+
     - name: Copy docker-compose.yml to the first manager
       template:
         src: templates/docker-compose.yml.j2
@@ -22,7 +28,7 @@
     - name: Récupérer le nœud où le service Nextcloud est en cours d'exécution
       shell: bash /root/get_nextcloud_node.sh
       register: running_node_info
-      retries: 10
+      retries: 30
       delay: 10
       until: running_node_info.stdout is search("Le service Nextcloud est en cours d'exécution")
       when: inventory_hostname == groups['docker'][0]
@@ -51,7 +57,7 @@
       with_items: "{{ groups['docker'] }}"
 
     - name: Copy get_container_id.sh to the node where Nextcloud is running
-      template:
+      copy:  # pas de template : le script contient {{ }}
         src: templates/get_container_id.sh
         dest: /root/get_container_id.sh
       when: inventory_hostname == nextcloud_running_node
@@ -88,7 +94,7 @@
       when: container_info.stdout is defined and container_info.stdout != ""
 
     - name: Exécuter le script init.sh dans le conteneur
-      command: docker exec {{ container_info.stdout }} /bin/bash /usr/local/bin/init.sh
+      command: docker exec -u www-data {{ container_info.stdout }} /bin/bash /usr/local/bin/init.sh
       when: container_info.stdout is defined and container_info.stdout != ""
 
     - name: Supprimer le script après exécution

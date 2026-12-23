@@ -6,11 +6,9 @@ Automated deployment of a high availability Nextcloud cluster with Ansible.
 
 **BEFORE STARTING:**
 - Configure `inventory.ini` with your IPs and credentials
-- Create `sudo_pass.txt` with ansible-vault
 - Generate secure passwords for Galera and Nextcloud
 - Configure SSL certificates in `bddssl/`
-- NEVER commit `inventory.ini`, `sudo_pass.txt`, or `bddssl/`
-- Save Ansible Vault passwords in a password manager
+- NEVER commit `inventory.ini` or `bddssl/`
 
 **IMPORTANT:**
 - HA Cluster requires **minimum 3 servers**
@@ -26,7 +24,7 @@ Automated deployment of a high availability Nextcloud cluster with Ansible.
 - **Galera Cluster**: MySQL database with multi-master replication
 - **GlusterFS**: Distributed storage for Nextcloud files
 - **Keepalived**: Virtual IP for high availability
-- **HAProxy**: Load balancing (optional, in `ancien/`)
+- **HAProxy**: Load balancing (optional, template `templates/haproxy.cfg.j2`, not deployed by the playbooks)
 - **Docker Swarm**: Container orchestration
 
 ### Topology
@@ -50,7 +48,7 @@ Automated deployment of a high availability Nextcloud cluster with Ansible.
 
 ## Prerequisites
 
-- **Servers**: Minimum 3 Linux servers (Ubuntu/Debian recommended)
+- **Servers**: Minimum 3 Ubuntu servers, whose hostnames are `server1`, `server2`, `server3`
 - **Resources**:
   - CPU: 2+ cores per server
   - RAM: 4+ GB per server
@@ -60,8 +58,8 @@ Automated deployment of a high availability Nextcloud cluster with Ansible.
   - Servers on the same local network
   - Virtual IP available
 - **Local tools**:
-  - Ansible 2.9+
-  - Python 3.6+
+  - Ansible (full `ansible` package: collections `community.mysql` and `ansible.posix` are used)
+  - Python 3
 
 ## Installation
 
@@ -75,41 +73,35 @@ cp inventory.ini.example inventory.ini
 nano inventory.ini
 ```
 
-### 2. Create the sudo password file (Ansible Vault)
-
-```bash
-# Create a vault password file
-ansible-vault create sudo_pass.txt
-
-# File content: the sudo password for your servers
-# Example: my_sudo_password
-```
-
-### 3. Generate SSL certificates for Galera
+### 2. Generate SSL certificates for Galera
 
 ```bash
 # Certificates must be placed in bddssl/
-# See Galera documentation for generation:
-# https://galeracluster.com/library/documentation/ssl-cert.html
-
-mkdir -p bddssl
-# Generate CA, server cert, client cert
+mkdir -p bddssl && cd bddssl
+openssl req -x509 -newkey rsa:4096 -nodes -days 3650 -subj "/CN=galera-ca" \
+  -keyout ca-key.pem -out ca-cert.pem
+for n in server client; do
+  openssl req -newkey rsa:4096 -nodes -subj "/CN=galera-$n" -keyout $n-key.pem -out $n.csr
+  openssl x509 -req -in $n.csr -CA ca-cert.pem -CAkey ca-key.pem -CAcreateserial \
+    -days 3650 -out $n-cert.pem
+done
+cd ..
 ```
 
-### 4. Full Deployment
+### 3. Full Deployment
 
 ```bash
 # Install all dependencies and services
 ./installAll.sh
 
-# Or step by step:
-ansible-playbook -i inventory.ini install_dependencies.yml
-ansible-playbook -i inventory.ini install_docker.yml
-ansible-playbook -i inventory.ini install_glusterfs.yml
-ansible-playbook -i inventory.ini install_galera.yml
-ansible-playbook -i inventory.ini install_swarm.yml
-ansible-playbook -i inventory.ini install_nextcloud.yml
-ansible-playbook -i inventory.ini install_keepalived.yml
+# Or step by step (-K asks for the sudo password):
+ansible-playbook -i inventory.ini install_dependencies.yml -K
+ansible-playbook -i inventory.ini install_keepalived.yml -K
+ansible-playbook -i inventory.ini install_galera.yml -K
+ansible-playbook -i inventory.ini install_glusterfs.yml -K
+ansible-playbook -i inventory.ini install_docker.yml -K
+ansible-playbook -i inventory.ini install_swarm.yml -K
+ansible-playbook -i inventory.ini install_nextcloud.yml -K
 ```
 
 ## Configuration
@@ -132,21 +124,6 @@ server2 ansible_host=192.168.1.102 ansible_user=admin
 server3 ansible_host=192.168.1.103 ansible_user=admin
 ```
 
-### sudo_pass.txt
-
-Created with ansible-vault to securely store the sudo password:
-
-```bash
-# Create
-ansible-vault create sudo_pass.txt
-
-# Edit
-ansible-vault edit sudo_pass.txt
-
-# View
-ansible-vault view sudo_pass.txt
-```
-
 ### SSL Certificates (bddssl/)
 
 Required structure:
@@ -154,7 +131,7 @@ Required structure:
 ```
 bddssl/
 |---- ca-key.pem       # Certificate Authority private key
-|---- ca.pem           # Certificate Authority certificate
+|---- ca-cert.pem      # Certificate Authority certificate
 |---- server-key.pem   # Server private key
 |---- server-cert.pem  # Server certificate
 |---- client-key.pem   # Client private key
@@ -168,15 +145,15 @@ bddssl/
 Once deployed, access via the Virtual IP:
 
 ```
-http://192.168.1.100/
+http://192.168.1.100:8080/
 ```
 
 Or via any server directly:
 
 ```
-http://192.168.1.101/
-http://192.168.1.102/
-http://192.168.1.103/
+http://192.168.1.101:8080/
+http://192.168.1.102:8080/
+http://192.168.1.103:8080/
 ```
 
 ### Check Cluster Status
@@ -202,13 +179,13 @@ ansible keepalived -i inventory.ini -m shell -a "systemctl status keepalived"
 ./uninstallAll.sh
 
 # Or by component:
-ansible-playbook -i inventory.ini uninstall_nextcloud.yml
-ansible-playbook -i inventory.ini uninstall_keepalived.yml
-ansible-playbook -i inventory.ini uninstall_swarm.yml
-ansible-playbook -i inventory.ini uninstall_galera.yml
-ansible-playbook -i inventory.ini uninstall_glusterfs.yml
-ansible-playbook -i inventory.ini uninstall_docker.yml
-ansible-playbook -i inventory.ini uninstall_dependencies.yml
+ansible-playbook -i inventory.ini uninstall_nextcloud.yml -K
+ansible-playbook -i inventory.ini uninstall_keepalived.yml -K
+ansible-playbook -i inventory.ini uninstall_swarm.yml -K
+ansible-playbook -i inventory.ini uninstall_galera.yml -K
+ansible-playbook -i inventory.ini uninstall_glusterfs.yml -K
+ansible-playbook -i inventory.ini uninstall_docker.yml -K
+ansible-playbook -i inventory.ini uninstall_dependencies.yml -K
 ```
 
 ## Troubleshooting
@@ -260,9 +237,9 @@ ansible keepalived -i inventory.ini -m shell -a "journalctl -u keepalived -n 50"
    openssl rand -base64 32
    ```
 
-2. **Ansible Vault**: Always encrypt secrets
+2. **Ansible Vault**: Encrypt the inventory (it contains the database password)
    ```bash
-   ansible-vault encrypt sudo_pass.txt
+   ansible-vault encrypt inventory.ini   # then add --ask-vault-pass
    ```
 
 3. **SSL/TLS**: Use valid certificates for Galera
@@ -275,7 +252,8 @@ ansible keepalived -i inventory.ini -m shell -a "journalctl -u keepalived -n 50"
 ### Ports Used
 
 - **22**: SSH
-- **80/443**: HTTP/HTTPS (Nextcloud)
+- **8080**: HTTP (Nextcloud)
+- **2377, 7946, 4789/udp**: Docker Swarm
 - **3306**: MySQL/Galera
 - **4444**: Galera SST
 - **4567**: Galera cluster communication
@@ -293,13 +271,11 @@ nextcloudHA/
 |---- uninstallAll.sh        # Full uninstallation script
 |---- inventory.ini          # Ansible configuration (DO NOT COMMIT)
 |---- inventory.ini.example  # Inventory template
-|---- sudo_pass.txt          # Vault password (DO NOT COMMIT)
 |---- templates/             # Jinja2 templates
 |   |---- docker-compose.yml.j2
 |   |---- 60-galera.cnf.j2
 |   \---- ...
-|---- bddssl/                # SSL certificates (DO NOT COMMIT)
-\---- ancien/                # Old configurations (K3s, HAProxy)
+\---- bddssl/                # SSL certificates (DO NOT COMMIT)
 ```
 
 ## References

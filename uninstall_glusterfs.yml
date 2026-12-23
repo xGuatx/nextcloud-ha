@@ -11,6 +11,11 @@
       shell: umount -l /mnt/gv0
       ignore_errors: yes
 
+    - name: Remove /mnt/gv0 from fstab
+      ansible.posix.mount:
+        path: /mnt/gv0
+        state: absent_from_fstab
+
     - name: Remove /mnt/gv0 if it exists and is corrupted (server1 only)
       file:
         path: /mnt/gv0
@@ -19,7 +24,7 @@
 
     - name: Uninstall GlusterFS
       shell: |
-        add-apt-repository ppa:gluster/glusterfs-9 -y --remove
+        add-apt-repository ppa:gluster/glusterfs-9 -y --remove || true
         apt-get update -y 
         apt purge glusterfs-server -y
         apt autoremove -y
